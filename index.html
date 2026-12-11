@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>百炼成神</title>
+<style>
+body{margin:0;display:flex;justify-content:center;align-items:center;height:100vh;background:#111;font-family:monospace;overflow:hidden;touch-action:none}
+#app{position:relative;width:100vw;height:100vh;display:flex;justify-content:center;align-items:center}
+canvas#gameCanvas{background:#000;image-rendering:pixelated;width:100%;height:100%;object-fit:contain}
+#miniMapCanvas{position:absolute;top:15px;left:15px;width:100px;height:100px;border:3px solid #fff;border-radius:5px;box-shadow:0 4px 10px rgba(0,0,0,0.5);background:rgba(0,0,0,0.6);z-index:20}
+#dialogBox{position:absolute;bottom:15%;left:50%;transform:translateX(-50%);width:80%;max-width:400px;background:#fff;border:4px solid #333;border-radius:8px;padding:15px;color:#000;font-size:16px;font-weight:bold;transition:opacity 0.3s;z-index:10}
+#dialogBox.hidden{opacity:0;pointer-events:none}
+#dpad{position:absolute;bottom:20px;left:20px;display:grid;grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,50px);gap:5px;opacity:0.7;z-index:10}
+.d-btn{background:#333;color:#fff;border:2px solid #555;border-radius:8px;font-size:20px;font-weight:bold;cursor:pointer;display:flex;justify-content:center;align-items:center;user-select:none}
+.d-btn:active{background:#555}
+#btnUp{grid-column:2;grid-row:1}#btnLeft{grid-column:1;grid-row:2}#btnRight{grid-column:3;grid-row:2}#btnDown{grid-column:2;grid-row:3}
+#runBtn{position:absolute;bottom:30px;right:30px;width:70px;height:70px;border-radius:50%;background:#e74c3c;color:#fff;border:4px solid #c0392b;font-size:18px;font-weight:bold;cursor:pointer;display:flex;justify-content:center;align-items:center;opacity:0.8;z-index:10;user-select:none}
+#runBtn:active{background:#c0392b;transform:scale(0.95)}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="gameCanvas"></canvas>
+<canvas id="miniMapCanvas"></canvas>
+<div id="dialogBox" class="hidden"><p id="dialogText"></p></div>
+<div id="dpad"><button class="d-btn" id="btnUp">▲</button><button class="d-btn" id="btnLeft">◀</button><button class="d-btn" id="btnRight">▶</button><button class="d-btn" id="btnDown">▼</button></div>
+<button id="runBtn">⚡疾跑</button>
+</div>
+<script>
+const C={tileSize:32,mapWidth:50,mapHeight:50,viewportW:15,viewportH:11};
+let M=[],isRunning=false;
+function genLake(){let count=0,cx=35,cy=35,q=[{x:cx,y:cy}];while(q.length>0&&count<240){let i=Math.floor(Math.random()*q.length),c=q.splice(i,1)[0];if(c.x>2&&c.x<47&&c.y>2&&c.y<47&&M[c.y][c.x]===0){M[c.y][c.x]=2;count++;q.push({x:c.x+1,y:c.y},{x:c.x-1,y:c.y},{x:c.x,y:c.y+1},{x:c.x,y:c.y-1});}}M[cy][cx]=3;}
+function genMap(){for(let y=0;y<50;y++){let row=[];for(let x=0;x<50;x++){row.push((x===0||x===49||y===0||y===49||Math.random()<0.08)?1:0);}M.push(row);}genLake();for(let y=1;y<=5;y++)for(let x=1;x<=5;x++)M[y][x]=0;let cc=0;while(cc<6){let rx=Math.floor(Math.random()*46)+2,ry=Math.floor(Math.random()*46)+2;if(M[ry][rx]===0){M[ry][rx]=3;cc++;}}}
+genMap();
+const P={x:1,y:1,coins:0,isMoving:false,drawX:32,drawY:32,onBoat:false};
+const G={canvas:document.getElementById('gameCanvas'),ctx:null,miniMapCanvas:document.getElementById('miniMapCanvas'),miniCtx:null,dialogBox:document.getElementById('dialogBox'),dialogText:document.getElementById('dialogText'),cameraX:0,cameraY:0,
+init(){this.canvas.width=C.viewportW*32;this.canvas.height=C.viewportH*32;this.ctx=this.canvas.getContext('2d');this.miniMapCanvas.width=100;this.miniMapCanvas.height=100;this.miniCtx=this.miniMapCanvas.getContext('2d');this.bindEvents();this.gameLoop();},
+bindEvents(){window.addEventListener('keydown',(e)=>{if(e.key==='Shift')isRunning=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();if(!P.isMoving)this.handleMove(e.key);}});window.addEventListener('keyup',(e)=>{if(e.key==='Shift')isRunning=false;});
+['btnUp','btnDown','btnLeft','btnRight'].forEach(id=>{document.getElementById(id).addEventListener('touchstart',(e)=>{e.preventDefault();if(!P.isMoving)this.handleMove(id.replace('btn','Arrow'));});});
+let r=document.getElementById('runBtn');r.addEventListener('touchstart',(e)=>{e.preventDefault();isRunning=true;});r.addEventListener('touchend',(e)=>{e.preventDefault();isRunning=false;});r.addEventListener('touchcancel',(e)=>{e.preventDefault();isRunning=false;});r.addEventListener('pointerdown',()=>isRunning=true);r.addEventListener('pointerup',()=>isRunning=false);r.addEventListener('pointerleave',()=>isRunning=false);
+this.dialogBox.onclick=()=>{this.dialogBox.classList.add('hidden');};},
+handleMove(key){let nx=P.x,ny=P.y;if(key==='ArrowUp')ny--;if(key==='ArrowDown')ny++;if(key==='ArrowLeft')nx--;if(key==='ArrowRight')nx++;if(nx>=0&&nx<50&&ny>=0&&ny<50){let t=M[ny][nx];if(t===2){if(!P.onBoat)P.onBoat=true;}else if(t===0||t===3){if(P.onBoat)P.onBoat=false;}else if(t===1){return;}P.x=nx;P.y=ny;P.isMoving=true;if(t===3){this.showDialog("找到宝箱！获得 200 金币！");P.coins+=200;M[P.y][P.x]=P.onBoat?2:0;}}},
+showDialog(text){this.dialogText.innerText=text;this.dialogBox.classList.remove('hidden');},
+update(){if(P.isMoving){let tx=P.x*32,ty=P.y*32,dx=tx-P.drawX,dy=ty-P.drawY,sp=isRunning?14:6;if(Math.abs(dx)<=sp&&Math.abs(dy)<=sp){P.drawX=tx;P.drawY=ty;P.isMoving=false;}else{P.drawX+=Math.sign(dx)*sp;P.drawY+=Math.sign(dy)*sp;}}let tcx=P.drawX-(this.canvas.width/2)+16,tcy=P.drawY-(this.canvas.height/2)+16;this.cameraX=Math.max(0,Math.min(tcx,1500-this.canvas.width));this.cameraY=Math.max(0,Math.min(tcy,1500-this.canvas.height));},
+drawMap(){let sx=Math.floor(this.cameraX/32),sy=Math.floor(this.cameraY/32);for(let y=sy;y<sy+13;y++){for(let x=sx;x<sx+17;x++){if(x<0||x>=50||y<0||y>=50)continue;let t=M[y][x],px=x*32-this.cameraX,py=y*32-this.cameraY;if(t===0){this.ctx.fillStyle='#6ab04c';this.ctx.fillRect(px,py,32,32);}else if(t===1){this.ctx.fillStyle='#2ecc71';this.ctx.fillRect(px,py,32,32);this.ctx.fillStyle='#8b4513';this.ctx.fillRect(px+12,py+24,8,8);}else if(t===2){this.ctx.fillStyle='#3498db';this.ctx.fillRect(px,py,32,32);}else if(t===3){this.ctx.fillStyle=(y===35&&x===35)?'#3498db':'#6ab04c';this.ctx.fillRect(px,py,32,32);this.ctx.fillStyle='#f39c12';this.ctx.fillRect(px+5,py+10,22,15);}}}},
+drawPlayer(){let px=P.drawX-this.cameraX,py=P.drawY-this.cameraY;if(P.onBoat){this.ctx.fillStyle='#8b4513';this.ctx.fillRect(px+2,py+20,28,10);}this.ctx.fillStyle='#2980b9';this.ctx.fillRect(px+8,py+12,16,14);this.ctx.fillStyle='#f1c40f';this.ctx.fillRect(px+10,py+4,12,10);this.ctx.fillStyle='#000';this.ctx.fillRect(px+12,py+7,3,3);this.ctx.fillRect(px+17,py+7,3,3);},
+drawMiniMap(){this.miniCtx.clearRect(0,0,100,100);for(let y=0;y<50;y++)for(let x=0;x<50;x++){let t=M[y][x];this.miniCtx.fillStyle=t===1?'#27ae60':t===2?'#2980b9':t===3?'#f39c12':'#6ab04c';this.miniCtx.fillRect(x*2,y*2,2,2);}this.miniCtx.fillStyle='#ff0';this.miniCtx.beginPath();this.miniCtx.arc(P.x*2+1,P.y*2+1,3,0,Math.PI*2);this.miniCtx.fill();},
+gameLo
